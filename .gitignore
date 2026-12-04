@@ -156,15 +156,28 @@ nautilus/*.yaml
 sbatch*.sh
 
 ### Miscellaneous ###
-# W&B
-wandb/
+# Trackio artifact downloads
+.trackio/
 
 # Dev scripts
 .dev/
 
 # Data folders
 data/
-outputs/
+# Ignore outputs, but keep checkpoint eval_info.json trackable.
+# Each parent directory must be un-ignored for git to see the files.
+outputs/*
+!outputs/train/
+outputs/train/*
+!outputs/train/*/
+outputs/train/*/*
+!outputs/train/*/checkpoint_evals/
+outputs/train/*/checkpoint_evals/*
+!outputs/train/*/checkpoint_evals/*/
+outputs/train/*/checkpoint_evals/*/*
+!outputs/train/*/checkpoint_evals/*/*/
+outputs/train/*/checkpoint_evals/*/*/**
+!outputs/train/*/checkpoint_evals/*/*/eval_info.json
 
 # Translations
 *.mo

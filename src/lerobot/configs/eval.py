@@ -37,19 +37,31 @@ class EvalPipelineConfig:
     output_dir: Path | None = None
     job_name: str | None = None
     seed: int | None = 1000
+    # TF32 in float32 matmuls and cuDNN convolutions on Ampere and newer GPUs.
+    tf32: bool | None = True
     # Rename map for the observation to override the image and state keys
     rename_map: dict[str, str] = field(default_factory=dict)
-    # Explicit consent to execute remote code from the Hub (required for hub environments).
+    # Removed: consent belongs to the policy or env. Kept to explain the scoped flags when passed.
     trust_remote_code: bool = False
+    # Directory for per-episode videos. Forces eval.batch_size=1, eval.max_episodes_rendered=n_episodes,
+    # and env.human_render_shader="rt" when that field exists. CLI alias: --generate-episode-videos.
+    generate_episode_videos: str | None = None
 
     def __post_init__(self) -> None:
+        if self.trust_remote_code:
+            raise ValueError(
+                "lerobot-eval --trust_remote_code was removed: pass --env.trust_remote_code=true for an EnvHub "
+                "environment or --policy.trust_remote_code=true for custom policy processors"
+            )
         # HACK: We parse again the cli args here to get the pretrained path if there was one.
         policy_path = parser.get_path_arg("policy")
         if policy_path:
             yaml_overrides = parser.get_yaml_overrides("policy")
             cli_overrides = parser.get_cli_overrides("policy") or []
             self.policy = PreTrainedConfig.from_pretrained(
-                policy_path, cli_overrides=yaml_overrides + cli_overrides
+                policy_path,
+                revision=parser.get_pretrained_revision("policy"),
+                cli_overrides=yaml_overrides + cli_overrides,
             )
             self.policy.pretrained_path = Path(policy_path)
 
@@ -72,6 +84,17 @@ class EvalPipelineConfig:
             now = dt.datetime.now()
             eval_dir = f"{now:%Y-%m-%d}/{now:%H-%M-%S}_{self.job_name}"
             self.output_dir = Path("outputs/eval") / eval_dir
+
+        if self.generate_episode_videos:
+            if self.eval.batch_size != 1:
+                logger.warning(
+                    "--generate-episode-videos requires batch_size=1; "
+                    f"overriding --eval.batch_size={self.eval.batch_size} -> 1"
+                )
+                self.eval.batch_size = 1
+            self.eval.max_episodes_rendered = self.eval.n_episodes
+            if hasattr(self.env, "human_render_shader"):
+                self.env.human_render_shader = "rt"
 
     @classmethod
     def __get_path_fields__(cls) -> list[str]:

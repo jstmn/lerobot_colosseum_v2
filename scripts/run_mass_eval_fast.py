@@ -560,7 +560,6 @@ def run_lerobot_eval(
             env_cfg,
             n_envs=batch_size,
             use_async_envs=True,
-            trust_remote_code=True,
         )
         env_preprocessor, env_postprocessor = make_env_pre_post_processors(
             env_cfg=env_cfg,
